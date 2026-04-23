@@ -1,0 +1,40 @@
+#!/bin/sh
+# bearcli-remote — drop-in replacement for bearcli that runs commands
+# on a remote Mac over SSH (e.g., via Tailscale).
+#
+# Required:
+#   BEARCLI_REMOTE_HOST  — hostname or IP of the remote Mac
+# Optional:
+#   BEARCLI_REMOTE_USER    — SSH user (default: $USER)
+#   BEARCLI_REMOTE_BEARCLI — path to bearcli on remote (default: /usr/local/bin/bearcli)
+
+set -e
+
+if [ -z "$BEARCLI_REMOTE_HOST" ]; then
+  echo "bearcli-remote: BEARCLI_REMOTE_HOST is not set" >&2
+  exit 64
+fi
+
+REMOTE_USER="${BEARCLI_REMOTE_USER:-$USER}"
+REMOTE_BEARCLI="${BEARCLI_REMOTE_BEARCLI:-/usr/local/bin/bearcli}"
+REMOTE="${REMOTE_USER}@${BEARCLI_REMOTE_HOST}"
+
+case "$1" in
+  open)
+    echo "bearcli-remote: 'open' is not supported remotely" >&2
+    exit 1
+    ;;
+esac
+
+# Build a properly quoted command string for the remote shell.
+# Without this, arguments containing spaces or special characters break.
+remote_cmd="$REMOTE_BEARCLI"
+for arg in "$@"; do
+  remote_cmd="$remote_cmd $(printf "%s" "$arg" | sed "s/'/'\\\\''/g; s/^/'/; s/$/'/")"
+done
+
+exec ssh \
+  -o BatchMode=yes \
+  -o ConnectTimeout=5 \
+  "$REMOTE" \
+  "$remote_cmd"
